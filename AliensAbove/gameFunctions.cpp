@@ -1,15 +1,15 @@
 #include "gameHeader.h"
+#include "pixie.h"
+#include <SFML/Audio.hpp>
 /*
-* Put your own file documentation here.
-* you can delete other comments if you want to. 
-*/
-
+* ben ellis
+*  gameFunctions.cpp
+*     - The functions for the game program are in this file.
 // note: a Sprite represents an image on screen. A sprite knows and remembers its own position
 // ship.move(offsetX, offsetY) adds offsetX, offsetY to 
 // the current position of the ship. 
 // x is horizontal, y is vertical. 
 // 0,0 is in the UPPER LEFT of the screen, y increases DOWN the screen
-     
 /*
 *  moveShip - This function is called to handle a keyPress event. 
 *     Keyboard input is detected and ship is moved.
@@ -17,23 +17,20 @@
 *  INPUT: The ship sprite is passed.  This merely a drawn object on the screen.
 *  RETURN: None
 */
-void moveShip(Sprite& ship)
+void moveShip(Pixie& ship)
 {
-	/*
-	 *  This first If-then-else-if Block handles 
-	 */
-	if (Keyboard::isKeyPressed(Keyboard::Key::Left))
-	{
-		// left arrow is pressed: move our ship left 5 pixels ( this is -5 pixels to go left)
-		// 2nd parm is y direction. We don't want to move up/down, so it's zero.
-		ship.move({ -DISTANCE, 0 });
-	}
-	else if (Keyboard::isKeyPressed(Keyboard::Key::Right))
-	{
-		// right arrow is pressed: move our ship right 5 pixels
-		ship.move({ DISTANCE, 0 });
-	}
-	
-
+    if (Keyboard::isKeyPressed(Keyboard::Key::Left)) {
+        // Check boundaries to avoid moving off the left edge
+        if (ship.getX() > 0) {
+            ship.move(-DISTANCE, 0); 
+        }
+    }
+    else if (Keyboard::isKeyPressed(Keyboard::Key::Right)) {
+        sf::FloatRect bounds = ship.getSprite()->getGlobalBounds();
+        // Check boundaries to avoid moving off the right edge
+        if (ship.getX() + bounds.size.x < WINDOW_WIDTH) {
+            ship.move(DISTANCE, 0); 
+        } 
+    }
 }
 

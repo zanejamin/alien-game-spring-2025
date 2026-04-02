@@ -1,71 +1,68 @@
 #include "gameHeader.h"
+#include "pixie.h"
+#include "alien.h"
+#include <SFML/Graphics.hpp>
+#include <SFML/Audio.hpp>
+#include <vector>
+#include <iostream>
+
+
 /*
-* Put your own file documentation here. 
-*
+ 
+* ben ellis
+*game.cpp
+* allowes to move the ship and fire a missle
 */
+
 
 int main()
 {
-	// Create the window for graphics. 
+		srand(static_cast<unsigned>(time(NULL)));
+
 	//  The "aliens" is the text in the title bar on the window. 
 	RenderWindow window(VideoMode({ WINDOW_WIDTH, WINDOW_HEIGHT }), "aliens!");
-	
-	// Limit the framerate to 60 frames per second
 	window.setFramerateLimit(60);
-
-	// load textures from file into memory. This doesn't display anything yet.
-	// Notice we do this *before* going into animation loop.
-
-	// a Texture is an image of pixels. You can load a .png file
-	//   or a bitmap file.  These files are in the "Resource files" section of
-	//   the solution explorer. 
-	Texture shipTexture;
-	if (!shipTexture.loadFromFile("ship.png"))
-	{
-		cout << "Unable to load ship texture!" << endl;
-		exit(EXIT_FAILURE);
-	}
-
-	// We use the star texture as a background for space in the window.
-	//  it makes it more interesting. :)
-	Texture starsTexture;
-	if (!starsTexture.loadFromFile("stars.jpg"))
-	{
-		cout << "Unable to load stars texture!" << endl;
-		exit(EXIT_FAILURE);
-	}
-	// An alien bitmap is provided in the Resource Files... 
-	//  Perhaps you'll want to make your own alien though...
-
-	// A sprite is a thing we can draw and manipulate on the screen.
-	// We have to give it a "texture" to specify what it looks like
-
-	Sprite background(starsTexture); // the background is a sprite, though we'll never move it around. 
+	Pixie background("stars.jpg", 0.0f, 0.0f, BACKGROUND_PIXIE); // the background is a sprite, though we'll never move it around. 
 	
-	// The texture file is 640x480, so scale it up a little to cover 800x600 window
-	background.setScale({1.2f, 1.2f});
+	
+	background.setScale(1.2f, 1.2f);
 	
 	// create sprite and texture it
-	Sprite ship(shipTexture);
-
-	// *** You will have to code to load the  texture for the missile here. 
-	// Then create the missile Sprite...  
+	Pixie ship("ship.png", WINDOW_WIDTH / 1.5f, WINDOW_HEIGHT / 1.5f, PLAYER_SHIP_PIXIE);
 
 	// initial position of the ship will be approx middle of screen
-	float shipX = window.getSize().x / 2.0f;
-	float shipY = window.getSize().y / 2.0f;
-	ship.setPosition({ shipX, shipY });
-
+	Pixie missile("missile.png", 0.0f, 0.0f, PLAYER_MISSILE_PIXIE);
 	bool isMissileInFlight = false; // used to know if a missile is 'on screen'. 
+	bool gameOver = false; //game is till in effect
+	bool shipVisible = true; //ship isnt destroyed
+
+	//dynamically allocated aliens array
+	Alien* aliens[ALIEN_COUNT];
+	float alienY = 0.0f;
+	float spacing = WINDOW_WIDTH / (float)ALIEN_COUNT;
+
+	for (int i = 0; i < ALIEN_COUNT; i++) {
+		float alienX = spacing * i + spacing / ONE_POINT_SIX;
+		aliens[i] = new Alien("alien.bmp", alienX, alienY);
+		
+	}
+
+	vector<Pixie*> alienMissiles;
+	Clock alienMoveClock;
+	const Time alienMoveInterval = seconds(1);
+	bool movingRight = true;
+	
+	sf::SoundBuffer buffer;
+	if (!buffer.loadFromFile("C:\\Users\\zanej\\source\\repos\\aliens-above-zanejamin\\AliensAbove\\YIPPEE.wav")) {
+		cout << "failed" << endl;
+		return -1;
+	}
+	sf::Sound sound(buffer);
+	sound.setBuffer(buffer);
 
 	while (window.isOpen())
 	{
 		// check all the window's events that were triggered since the last iteration of the loop
-		// For now, we just need this so we can click on the window and close it
-		
-
-		// This while loop checks to see if anything happened since last time
-		// we drew the window and all its graphics. 
 		while (const std::optional event = window.pollEvent())
 		{
 			if (event->is<sf::Event::Closed>()) // Did the user kill the window by pressing the "X"?
@@ -74,57 +71,149 @@ int main()
 			{
 				if (keyPressed->scancode == sf::Keyboard::Scancode::Space)
 				{
-					isMissileInFlight = true;
-					// You add the code to initialize missile position
-					//  You should have created a missile pixie 
-					// above the main loop, maybe around line 60? 
+					if (!isMissileInFlight) // Simplify the launch condition
+					{
+						missile.setPosition(ship.getX(), ship.getY() - SHIP_MISSILE); // Position missile above the ship
+						sound.play();
+						isMissileInFlight = true;
+					}
 				}
 			}
 		}
 
-		//===========================================================
-		// Everything from here to the end of the loop is where you put your
-		// code to produce ONE frame of the animation. The next iteration of the loop will
-		// render the next frame, and so on. All this happens ~ 60 times/second.
-		//===========================================================
+		if (!gameOver) {
+				window.clear();
+				background.draw(window);
+				// Draw the ship only if it is visible
+				if (shipVisible) {
+					moveShip(ship); // Move the ship based on user input (assumed implemented)
+					ship.draw(window);
+				}
 
-		// draw background first, so everything that's drawn later 
-		// will appear on top of background
-		window.draw(background);
+			if (isMissileInFlight)
+			{
+				
+				missile.move(0, -10.0f);
+				missile.draw(window);
 
-		//detect key presses to update the position of the ship. 
-		//See moveShip() function above.
-		moveShip(ship);
+				if (missile.getY() < 0)
+				{
+					isMissileInFlight = false;
+				}
 
-		// draw the ship on top of background 
-		// (the ship from previous frame was erased when we drew background)
-		window.draw(ship);
+			}
+			//check for alien & missile collision
+			for (int i = 0; i < ALIEN_COUNT; i++) {
+				if (aliens[i] != nullptr && isMissileInFlight) {
+					if (missile.checkCollision(*aliens[i])) {
+						destroyAlien(aliens[i]);
+						delete aliens[i];
+						aliens[i] = nullptr;
+						isMissileInFlight = false;
+						break;
+					}
+				}
+			}
+			//randomly shoot missiles from aliens
+			if (rand() % 100 < 101) {
+				int shootingAlien = rand() % ALIEN_COUNT;
+				if (aliens[shootingAlien] != nullptr) {
+					Pixie* alienMissile = aliens[shootingAlien]->fireMissile();
+					if (alienMissile != nullptr) {
+						alienMissiles.push_back(alienMissile);
+					}
+				}
+			}
+			//move and draw aliens
+			for (size_t i = 0; i < alienMissiles.size(); i++) {
+				alienMissiles[i]->move(0, 2.0f);
+				alienMissiles[i]->draw(window);
 
-		if (isMissileInFlight)
-		{
-			// ***code goes here to handle a missile in flight
-			// 
-			// Draw the missile, 
-			// move it "up" the screen by decreasing 'y' and then use 'setPosition()' 
-			//     to place it at its new location. 
+				// Check for collisions with the ship
+				if (ship.checkCollision(*alienMissiles[i])) {
+					std::cout << "Ship is no more!" << std::endl;
+					shipVisible = false;
+					gameOver = true;
+					delete alienMissiles[i];
+					alienMissiles.erase(alienMissiles.begin() + i);
+					i--;
+				}
+				else if (alienMissiles[i]->getY() > WINDOW_HEIGHT) {
+					delete alienMissiles[i];
+					alienMissiles.erase(alienMissiles.begin() + i);
+					i--;
+				}
+			}
 
-			// Don't forget to draw it after you change the missiles location. 
 
-			// Don't forget to see if the missile is off screen!
-			// if it's moved off the top, set the boolean to false!
+			Time elapsed = alienMoveClock.getElapsedTime();
+			if (elapsed >= alienMoveInterval) {
+				// Determine new direction if necessary
+				bool shouldChangeDirection = false;
+
+				if (movingRight) {
+					
+					if (aliens[ALIEN_COUNT - 1] == nullptr || (aliens[ALIEN_COUNT - 1]->getX() >= WINDOW_WIDTH - FIFTY)) {
+						shouldChangeDirection = true;
+					}
+				}
+				else {
+					
+					if (aliens[0] == nullptr || (aliens[0]->getX() <= FIFTY)) {
+						shouldChangeDirection = true;
+					}
+				}
+
+				// Change movement direction if necessary
+				if (shouldChangeDirection) {
+					movingRight = !movingRight; // Toggle direction
+				}
+
+				//move aliens down and check if aliens reach ship
+				for (int i = 0; i < ALIEN_COUNT; i++) {
+					if (aliens[i] != nullptr) {
+						aliens[i]->moveDown(movingRight ? X_MOVEMENT : -X_MOVEMENT);
+
+						// Game-over condition if any alien reaches the ship
+						if (aliens[i]->getY() >= ship.getY()) {
+							gameOver = true;
+							std::cout << "Game Over! You lost!" << std::endl;
+							return 0; // Exit the game
+						}
+					}
+				}
+				alienMoveClock.restart(); // Reset the clock after moving
+			}
+			//draw remaining aliens
+			for (int i = 0; i < ALIEN_COUNT; i++) {
+				if (aliens[i] != nullptr) {
+					aliens[i]->draw(window);
+				}
+			}
+
+			// Victory condition
+			bool allAliensDestroyed = true;
+			for (int i = 0; i < ALIEN_COUNT; i++) {
+				if (aliens[i] != nullptr) {
+					allAliensDestroyed = false;
+					break;
+				}
+			}
+			if (allAliensDestroyed) {
+				std::cout << "You win!" << std::endl;
+				gameOver = true;
+			}
+
+			// Display the frame
+			window.display();
+
+		 // end body of animation loop
 		}
-
-		// end the current frame; this makes everything that we have 
-		// already "drawn" actually show up on the screen
-		window.display();
-
-		// At this point the frame we have built is now visible on screen.
-		// Now control will go back to the top of the animation loop
-		// to build the next frame. Since we begin by drawing the
-		// background, each frame is rebuilt from scratch.
-
-	} // end body of animation loop
-
+	}
+	//clean up aliens
+	for (int i = 0; i < ALIEN_COUNT; i++) {
+		delete aliens[i];
+	}
 	return 0;
 }
 

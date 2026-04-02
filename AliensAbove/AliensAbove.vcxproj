@@ -135,7 +135,10 @@
     </Link>
   </ItemDefinitionGroup>
   <ItemGroup>
+    <ClInclude Include="alien.h" />
     <ClInclude Include="gameHeader.h" />
+    <ClInclude Include="pixie.h" />
+    <ClInclude Include="resource.h" />
   </ItemGroup>
   <ItemGroup>
     <Image Include="alien.bmp" />
@@ -145,8 +148,17 @@
     <Image Include="stars.jpg" />
   </ItemGroup>
   <ItemGroup>
+    <ClCompile Include="alien.cpp" />
     <ClCompile Include="game.cpp" />
     <ClCompile Include="gameFunctions.cpp" />
+    <ClCompile Include="pixie.cpp" />
+  </ItemGroup>
+  <ItemGroup>
+    <ResourceCompile Include="AliensAbove.rc" />
+  </ItemGroup>
+  <ItemGroup>
+    <Media Include="..\..\..\..\Downloads\Yippe_Soundboard.mp3" />
+    <Media Include="..\..\..\..\Downloads\Yippe_Soundboard.wav" />
   </ItemGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
   <ImportGroup Label="ExtensionTargets">
